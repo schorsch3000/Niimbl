@@ -28,10 +28,13 @@ Print? [y/N]
 
 ```sh
 make build            # bin/niimbl and bin/niimbl-{qr,text,image}
-make install          # into ~/.local/bin (PREFIX=... to change)
+make install          # niimbl to ~/.local/bin, plugins to ~/.local/share/niimbl/plugins
+make uninstall
 ```
 
-Plugins are found next to the `niimbl` binary, so `bin/` works as is.
+`PREFIX=...` changes where `niimbl` goes (`$PREFIX/bin`), `PLUGINDIR=...`
+where the plugins go. Plugins are also found next to the `niimbl` binary,
+so `bin/niimbl` works without installing.
 
 ## Getting started
 
