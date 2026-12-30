@@ -77,7 +77,7 @@ produced by plugins. Plugins are executables named niimbl-<name>; run
 		&cobra.Group{ID: "printer", Title: "Printer commands:"},
 		&cobra.Group{ID: "setup", Title: "Setup commands:"},
 	)
-	for _, c := range []*cobra.Command{a.printCmd(), a.statusCmd()} {
+	for _, c := range []*cobra.Command{a.printCmd(), a.statusCmd(), a.settingsCmd()} {
 		c.GroupID = "printer"
 		root.AddCommand(c)
 	}

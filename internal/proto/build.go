@@ -103,3 +103,28 @@ func SetPageSize13b(rows, cols, copies int) Packet {
 	d = append(d, 0, 0) // part height
 	return Packet{CmdSetPageSize, d}
 }
+
+// Sound setting items.
+const (
+	SoundConnection = 1 // beep when a device connects
+	SoundPower      = 2 // beep on power on and off
+)
+
+// GetSound queries a sound setting.
+func GetSound(item int) Packet { return Packet{CmdSoundSettings, []byte{2, byte(item), 1}} }
+
+// SetSound turns a sound on or off.
+func SetSound(item int, on bool) Packet {
+	v := byte(0)
+	if on {
+		v = 1
+	}
+	return Packet{CmdSoundSettings, []byte{1, byte(item), v}}
+}
+
+// SetAutoShutdown sets the auto shutdown level (1-4; meaning is model
+// specific, see AutoShutdownLevels).
+func SetAutoShutdown(level int) Packet { return Packet{CmdSetAutoShutdown, []byte{byte(level)}} }
+
+// AutoShutdownLevels describes the auto shutdown levels.
+var AutoShutdownLevels = []string{1: "15 minutes on most models", 2: "30 minutes on most models", 3: "45 or 60 minutes, depending on model", 4: "60 minutes or never, depending on model"}

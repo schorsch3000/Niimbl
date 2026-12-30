@@ -82,3 +82,28 @@ func TestFakeD110MV4Print(t *testing.T) {
 		t.Fatalf("start % x, page size % x", start.Data, size.Data)
 	}
 }
+
+func TestFakeSettings(t *testing.T) {
+	ctx := context.Background()
+	c := NewClient(NewFake(), nil)
+	c.PacketInterval = 0
+	p, err := Open(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetSound(ctx, proto.SoundPower, false); err != nil {
+		t.Fatal(err)
+	}
+	if on, err := p.Sound(ctx, proto.SoundPower); err != nil || on {
+		t.Fatalf("power sound %v %v", on, err)
+	}
+	if err := p.SetAutoShutdown(ctx, 4); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := p.AutoShutdown(ctx); err != nil || v != 4 {
+		t.Fatalf("auto shutdown %d %v", v, err)
+	}
+	if err := p.SetAutoShutdown(ctx, 5); err == nil {
+		t.Fatal("level 5 accepted")
+	}
+}

@@ -17,6 +17,8 @@ type Fake struct {
 	Sent []proto.Packet
 
 	mu       sync.Mutex
+	sounds   map[byte]byte
+	shutdown byte
 	recv     func([]byte)
 	dec      proto.Decoder
 	copies   int
@@ -25,7 +27,9 @@ type Fake struct {
 	RowBytes map[int][]byte
 }
 
-func NewFake() *Fake { return &Fake{} }
+func NewFake() *Fake {
+	return &Fake{sounds: map[byte]byte{proto.SoundConnection: 1, proto.SoundPower: 1}, shutdown: 2}
+}
 
 func (f *Fake) SetReceiver(fn func([]byte)) { f.recv = fn }
 func (f *Fake) Close() error                { return nil }
@@ -78,6 +82,8 @@ func (f *Fake) answer(p proto.Packet) (proto.Packet, bool) {
 			d = []byte{3}
 		case proto.InfoSoftwareVersion, proto.InfoHardwareVersion:
 			d = []byte{5, 30}
+		case proto.InfoAutoShutdownTime:
+			d = []byte{f.shutdown}
 		default:
 			return proto.Packet{Cmd: proto.RspNotSupported}, true
 		}
@@ -100,6 +106,14 @@ func (f *Fake) answer(p proto.Packet) (proto.Packet, bool) {
 		d = append(d, "FAKEROLL01"...)
 		d = append(d, 0, 160, 0, byte(42+f.printed), proto.LabelWithGaps)
 		return proto.Packet{Cmd: proto.RspRfidInfo, Data: d}, true
+	case proto.CmdSoundSettings:
+		if p.Data[0] == 1 {
+			f.sounds[p.Data[1]] = p.Data[2]
+		}
+		return proto.Packet{Cmd: proto.RspSoundSettings, Data: []byte{p.Data[0], p.Data[1], f.sounds[p.Data[1]]}}, true
+	case proto.CmdSetAutoShutdown:
+		f.shutdown = p.Data[0]
+		return ok(proto.RspSetAutoShutdown)
 	case proto.CmdGetPaperInfo:
 		return proto.Packet{Cmd: proto.RspNotSupported}, true
 	case proto.CmdSetDensity:

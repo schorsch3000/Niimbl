@@ -55,6 +55,8 @@ const (
 	RspCancelPrint          byte = 0xd0
 	RspResetTimeout         byte = 0xc6
 	RspPageIndex            byte = 0xe0
+	RspSoundSettings        byte = 0x68
+	RspSetAutoShutdown      byte = 0x37
 )
 
 // PrinterInfo request keys (payload of CmdPrinterInfo). The response
@@ -130,6 +132,10 @@ func ResponsesFor(p Packet) []byte {
 		return []byte{RspCapabilities}
 	case CmdCancelPrint:
 		return []byte{RspCancelPrint}
+	case CmdSoundSettings:
+		return []byte{RspSoundSettings}
+	case CmdSetAutoShutdown:
+		return []byte{RspSetAutoShutdown}
 	}
 	// unknown: accept any response
 	return []byte{}

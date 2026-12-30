@@ -106,6 +106,20 @@ config.
 
 `niimbl plugins` lists what is installed.
 
+## Printer settings
+
+Settings stored in the printer itself:
+
+```sh
+niimbl settings                          # show all
+niimbl settings set auto-shutdown 4      # idle shutdown level 1-4
+niimbl settings set connection-sound off
+niimbl settings set power-sound off
+```
+
+Auto-shutdown levels mean different times per model: 1 is usually 15
+minutes, 2 usually 30, 3 is 45 or 60, 4 is 60 or never.
+
 ## Shell completion
 
 Completion covers niimbl's own commands and every plugin's flags, enum
