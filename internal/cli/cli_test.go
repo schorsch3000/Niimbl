@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	"github.com/schorsch3000/Niimbl/internal/config"
@@ -67,5 +69,27 @@ func TestCollectParams(t *testing.T) {
 	}
 	if _, err := convert(flags[3], "X"); err == nil {
 		t.Fatal("invalid enum accepted")
+	}
+}
+
+func TestSuggestFlags(t *testing.T) {
+	parent := &cobra.Command{Use: "print"}
+	parent.PersistentFlags().Bool("yes", false, "print without asking")
+	cmd := &cobra.Command{Use: "qr"}
+	parent.AddCommand(cmd)
+	flags := []plugin.Flag{{Name: "ecc"}, {Name: "data", Required: true}, {Name: "text", Repeated: true}}
+	cmd.Flags().Var(&typedValue{}, "ecc", "")
+	cmd.Flags().Var(&typedValue{}, "data", "")
+	cmd.Flags().StringArray("text", nil, "")
+	if err := cmd.ParseFlags([]string{"--ecc", "L", "--text", "a"}); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range suggestFlags(cmd, flags) {
+		got = append(got, strings.SplitN(c, "\t", 2)[0])
+	}
+	// required first, set flags dropped except repeatable ones, print flags last
+	if strings.Join(got, " ") != "--data --text --yes" {
+		t.Fatalf("got %v", got)
 	}
 }

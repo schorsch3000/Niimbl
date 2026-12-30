@@ -204,15 +204,18 @@ func (a *app) pluginCmd(p plugins.Plugin, m *plugin.Manifest, o *printOpts) *cob
 		used = append(used, f)
 		_ = cmd.RegisterFlagCompletionFunc(f.Name, a.flagCompletion(p, f.Name, f.Values, f.Complete, f.Extensions))
 	}
-	if m.Args != nil {
-		cmd.ValidArgsFunction = func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
-			if m.Args.Max >= 0 && len(args) >= m.Args.Max {
-				return nil, cobra.ShellCompDirectiveNoFileComp
+	cmd.ValidArgsFunction = func(cmd *cobra.Command, args []string, toComplete string) ([]cobra.Completion, cobra.ShellCompDirective) {
+		if m.Args != nil && (m.Args.Max < 0 || len(args) < m.Args.Max) {
+			out, dir := a.flagCompletion(p, "", m.Args.Values, m.Args.Complete, m.Args.Extensions)(cmd, args, toComplete)
+			// free text (or no hint): fall through to flag suggestions
+			if len(out) > 0 || dir != cobra.ShellCompDirectiveNoFileComp {
+				return out, dir
 			}
-			return a.flagCompletion(p, "", m.Args.Values, m.Args.Complete, m.Args.Extensions)(cmd, args, toComplete)
 		}
-	} else {
-		cmd.ValidArgsFunction = cobra.NoFileCompletions
+		if toComplete != "" {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		return suggestFlags(cmd, used), cobra.ShellCompDirectiveNoFileComp
 	}
 
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -235,6 +238,31 @@ func (v *typedValue) Type() string {
 		return "string"
 	}
 	return v.typ
+}
+
+// suggestFlags lists flags not given yet, for TAB on an empty word. Cobra
+// only offers flags after a "-" is typed, which leaves "niimbl print qr
+// <TAB>" empty although the plugin has flags to offer. Required plugin
+// flags come first, then the plugin's other flags, then niimbl's print flags.
+func suggestFlags(cmd *cobra.Command, pluginFlags []plugin.Flag) []cobra.Completion {
+	var out []cobra.Completion
+	add := func(f *pflag.Flag) {
+		if f == nil || f.Hidden || f.Name == "help" || (f.Changed && f.Value.Type() != "stringArray") {
+			return
+		}
+		out = append(out, cobra.CompletionWithDesc("--"+f.Name, f.Usage))
+	}
+	for _, required := range []bool{true, false} {
+		for _, pf := range pluginFlags {
+			if pf.Required == required {
+				add(cmd.Flags().Lookup(pf.Name))
+			}
+		}
+	}
+	if parent := cmd.Parent(); parent != nil {
+		parent.PersistentFlags().VisitAll(add)
+	}
+	return out
 }
 
 func (a *app) logf(format string, args ...any) {
