@@ -50,10 +50,19 @@ jobs:
 
   # Release binaries for tags. Linux and Windows build without cgo; the
   # macOS Bluetooth backend needs cgo, so it builds on a macOS runner.
+  #
+  # GitHub's macOS runners are sometimes not available at all (the job is
+  # cancelled after waiting), so macOS never blocks a release: the release
+  # goes out with what was built, and re-running the cancelled jobs later
+  # adds the missing archives to the existing release.
   release-build:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # run even if the macOS test job was cancelled, but not after a failure
+    if: >-
+      always() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.lint.result == 'success' && needs.test.result != 'failure'
     needs: [lint, test]
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { runner: ubuntu-latest, goos: linux, goarch: amd64, cgo: "0" }
@@ -63,6 +72,7 @@ jobs:
           - { runner: macos-latest, goos: darwin, goarch: arm64, cgo: "1", cc: clang }
           - { runner: macos-latest, goos: darwin, goarch: amd64, cgo: "1", cc: "clang -arch x86_64" }
     runs-on: ${{ matrix.runner }}
+    continue-on-error: ${{ matrix.goos == 'darwin' }}
     env:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
@@ -94,6 +104,7 @@ jobs:
             dist/*.zip
 
   release:
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.release-build.result != 'skipped'
     needs: release-build
     runs-on: ubuntu-latest
     permissions:
@@ -103,10 +114,37 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: Create release
+      - name: Create or update release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
           cd dist
-          sha256sum -- * > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes -- ./*
+
+          # Linux and Windows are required; macOS may be missing.
+          for p in linux_amd64.tar.gz linux_arm64.tar.gz windows_amd64.zip windows_arm64.zip; do
+            if [ ! -f "niimbl_${tag}_$p" ]; then
+              echo "::error::missing required archive niimbl_${tag}_$p"
+              exit 1
+            fi
+          done
+          for p in darwin_amd64 darwin_arm64; do
+            if [ ! -f "niimbl_${tag}_$p.tar.gz" ]; then
+              echo "::warning::$p archive missing; re-run the cancelled jobs to add it to the release"
+            fi
+          done
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Re-run: keep archives already on the release, so SHA256SUMS
+            # covers everything, then upload what is new or rebuilt.
+            mkdir -p ../existing
+            gh release download "$tag" --dir ../existing --pattern '*.tar.gz' --pattern '*.zip' || true
+            cp -n ../existing/* . 2>/dev/null || true
+            sha256sum -- *.tar.gz *.zip > SHA256SUMS
+            gh release upload "$tag" --clobber -- ./*
+          else
+            sha256sum -- *.tar.gz *.zip > SHA256SUMS
+            gh release create "$tag" --generate-notes -- ./*
+          fi
